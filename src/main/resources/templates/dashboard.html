@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <title>Dashboard</title>
+    <link rel="stylesheet" th:href="@{/Style.css}">
+</head>
+
+<body>
+
+    <div id="sidebar" th:replace="~{fragments/navbar :: sidebar}"></div>
+
+    <div id="main" class="main-dash">
+
+        <!-- Dashboard Header Bar -->
+        <div class="dash-header" id="dashHeader">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <button id="toggleBtn" class="menu-btn"
+                    style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.2);color:white;"
+                    aria-label="Toggle sidebar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.5">
+                        <line x1="3" y1="6" x2="21" y2="6" />
+                        <line x1="3" y1="12" x2="21" y2="12" />
+                        <line x1="3" y1="18" x2="21" y2="18" />
+                    </svg>
+                </button>
+
+                <div class="user-name">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                        style="display:inline;vertical-align:middle;margin-right:8px;opacity:0.7">
+                        <rect x="3" y="3" width="7" height="7" />
+                        <rect x="14" y="3" width="7" height="7" />
+                        <rect x="14" y="14" width="7" height="7" />
+                        <rect x="3" y="14" width="7" height="7" />
+                    </svg>
+                    Dashboard &mdash; <span th:text="${session.fullname}">Full Name</span>
+                </div>
+            </div>
+
+            <div class="time-box">
+                <div class="clock-container">
+                    <div class="live-time" id="liveTime">--:--:--</div>
+                    <div class="live-date" id="workDate">--/--/----</div>
+                </div>
+
+                <div class="button-group">
+                    <button id="startBtn" class="btn-time">Check-In</button>
+                    <button id="stopBtn" class="btn-time disabled" disabled>Check-Out</button>
+                </div>
+
+                <div class="time-info">
+                    <span>Login: <b id="loginTime">--:--:--</b></span>
+                    <span>Logout: <b id="logoutTime">--:--:--</b></span>
+                    <span>Session Result: <b id="sessionTime">00:00:00</b></span>
+                    <hr>
+                    <span>Today's Total: <b id="totalCumulative">00:00:00</b></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <table id="logTable">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>First Check-In</th>
+                    <th>Last Check-Out</th>
+                    <th>Total Time (Daily)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="entry : ${session.table}">
+                    <td class="row-date" th:text="${#temporals.format(entry.date, 'dd/MM/yyyy')}"></td>
+                    <td class="row-start" th:text="${entry.startTime}"></td>
+                    <td class="row-end" th:text="${entry.endTime}"></td>
+                    <td class="row-duration" th:text="${entry.workedTime}">00:00:00</td>
+                </tr>
+                <tr th:if="${session.table == null or #lists.isEmpty(session.table)}">
+                    <td colspan="4" style="text-align:center;color:#94a3b8;padding:30px;">No activity logs found.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════════
+        // TIME FORMATTING (HH:MM:SS format for India timezone)
+        // ═══════════════════════════════════════════════════════════
+        const formatTime = d => {
+            return new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }))
+                .toLocaleTimeString('en-GB', { hour12: false });
+        };
+
+        const formatDate = d => {
+            return new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }))
+                .toLocaleDateString('en-GB');
+        };
+
+        function timeToSeconds(t) {
+            if (!t || t === "--:--:--" || t === "00:00:00") return 0;
+            const p = t.split(':').map(Number);
+            return p[0] * 3600 + p[1] * 60 + p[2];
+        }
+
+        function secondsToTime(s) {
+            const hours = Math.floor(s / 3600);
+            const minutes = Math.floor((s % 3600) / 60);
+            const seconds = s % 60;
+            return [hours, minutes, seconds]
+                .map(n => String(n).padStart(2, '0')).join(':');
+        }
+
+        let loginTimestamp = null;
+        let sessionStartTime = null;
+
+        // ═══════════════════════════════════════════════════════════
+        // GET CURRENT USER FROM SESSION (via data attribute)
+        // ═══════════════════════════════════════════════════════════
+        function getCurrentUsername() {
+            const fullname = document.querySelector('.user-name span').textContent.trim();
+            return fullname;
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // SESSIONSTORAGE - User-Specific Check-In State
+        // Uses sessionStorage instead of localStorage so it's per-session
+        // ═══════════════════════════════════════════════════════════
+        function getStorageKey() {
+            const username = getCurrentUsername();
+            return `checkInState_${username}`;
+        }
+
+        function saveCheckInState() {
+            if (loginTimestamp) {
+                const state = {
+                    loginTime: loginTimestamp.getTime(),
+                    loginTimeDisplay: formatTime(loginTimestamp),
+                    date: formatDate(loginTimestamp),
+                    username: getCurrentUsername()
+                };
+                sessionStorage.setItem(getStorageKey(), JSON.stringify(state));
+                console.log('Saved check-in state for user:', getCurrentUsername());
+            }
+        }
+
+        function loadCheckInState() {
+            const storageKey = getStorageKey();
+            const savedState = sessionStorage.getItem(storageKey);
+
+            if (!savedState) {
+                console.log('No saved check-in state for user:', getCurrentUsername());
+                return false;
+            }
+
+            try {
+                const state = JSON.parse(savedState);
+                const savedDate = state.date;
+                const today = formatDate(new Date());
+
+                // Only restore if it's the same day AND same user
+                if (savedDate === today && state.username === getCurrentUsername()) {
+                    loginTimestamp = new Date(state.loginTime);
+                    sessionStartTime = loginTimestamp.getTime();
+                    document.getElementById('loginTime').textContent = state.loginTimeDisplay;
+
+                    // Set button states
+                    document.getElementById('startBtn').disabled = true;
+                    document.getElementById('startBtn').classList.add('disabled');
+                    document.getElementById('stopBtn').disabled = false;
+                    document.getElementById('stopBtn').classList.remove('disabled');
+
+                    console.log('Restored check-in state for user:', getCurrentUsername());
+                    return true;
+                } else {
+                    // Different day or different user - clear state
+                    clearCheckInState();
+                    return false;
+                }
+            } catch (e) {
+                console.error('Error loading check-in state:', e);
+                clearCheckInState();
+                return false;
+            }
+        }
+
+        function clearCheckInState() {
+            const storageKey = getStorageKey();
+            sessionStorage.removeItem(storageKey);
+            console.log('Cleared check-in state for user:', getCurrentUsername());
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // LIVE CLOCK (Updates every second)
+        // ═══════════════════════════════════════════════════════════
+        setInterval(() => {
+            document.getElementById('liveTime').textContent = formatTime(new Date());
+        }, 1000);
+
+        // ═══════════════════════════════════════════════════════════
+        // CHECK-IN BUTTON
+        // ═══════════════════════════════════════════════════════════
+        document.getElementById('startBtn').onclick = function () {
+            loginTimestamp = new Date();
+            sessionStartTime = loginTimestamp.getTime();
+
+            document.getElementById('loginTime').textContent = formatTime(loginTimestamp);
+            document.getElementById('logoutTime').textContent = '--:--:--';
+            document.getElementById('sessionTime').textContent = '00:00:00';
+
+            // Save to sessionStorage (user-specific)
+            saveCheckInState();
+
+            // Sync with backend
+            fetch(`/dashboard/start-login?time=${loginTimestamp.getTime()}`, { method: 'POST' });
+
+            // Update button states
+            this.disabled = true;
+            this.classList.add('disabled');
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('stopBtn').classList.remove('disabled');
+        };
+
+        // ═══════════════════════════════════════════════════════════
+        // CHECK-OUT BUTTON
+        // ═══════════════════════════════════════════════════════════
+        document.getElementById('stopBtn').onclick = function () {
+            if (!loginTimestamp) {
+                alert('No check-in time recorded');
+                return;
+            }
+
+            const checkoutTime = new Date();
+            const todayStr = formatDate(checkoutTime);
+            const checkInStr = formatTime(loginTimestamp);
+            const checkOutStr = formatTime(checkoutTime);
+
+            // Calculate duration in seconds
+            const durationSeconds = Math.floor((checkoutTime - loginTimestamp) / 1000);
+            const durationStr = secondsToTime(durationSeconds);
+
+            // Find or create today's row
+            let existingRow = null;
+            document.querySelectorAll('.row-date').forEach(td => {
+                if (td.textContent.trim() === todayStr) existingRow = td.parentElement;
+            });
+
+            let newTotalDurationStr;
+
+            if (existingRow) {
+                // Update existing row
+                const prevDurationStr = existingRow.querySelector('.row-duration').textContent;
+                const prevSeconds = timeToSeconds(prevDurationStr);
+                const totalSeconds = prevSeconds + durationSeconds;
+                newTotalDurationStr = secondsToTime(totalSeconds);
+
+                existingRow.querySelector('.row-start').textContent = existingRow.querySelector('.row-start').textContent;
+                existingRow.querySelector('.row-end').textContent = checkOutStr;
+                existingRow.querySelector('.row-duration').textContent = newTotalDurationStr;
+            } else {
+                // Create new row
+                newTotalDurationStr = durationStr;
+                const tbody = document.querySelector('#logTable tbody');
+
+                // Remove "No activity logs found" message if exists
+                if (tbody.rows.length === 1 && tbody.rows[0].cells.length === 1) {
+                    tbody.innerHTML = "";
+                }
+
+                tbody.insertAdjacentHTML('beforeend', `<tr>
+                <td class="row-date">${todayStr}</td>
+                <td class="row-start">${checkInStr}</td>
+                <td class="row-end">${checkOutStr}</td>
+                <td class="row-duration">${newTotalDurationStr}</td>
+            </tr>`);
+            }
+
+            // Update header info
+            document.getElementById('logoutTime').textContent = checkOutStr;
+            document.getElementById('sessionTime').textContent = durationStr;
+            document.getElementById('totalCumulative').textContent = newTotalDurationStr;
+            // Optimized Frontend Call
+            const data = new URLSearchParams();
+            data.append('start', loginTimestamp.getTime());
+            data.append('end', checkoutTime.getTime());
+
+            fetch('/dashboard/stop-login', {
+                method: 'POST',
+                body: data, // Send as form-encoded data
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                }
+            });
+
+
+            // Clear sessionStorage after check-out
+            clearCheckInState();
+            loginTimestamp = null;
+            sessionStartTime = null;
+
+            // Update button states
+            this.disabled = true;
+            this.classList.add('disabled');
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('startBtn').classList.remove('disabled');
+        };
+
+        // ═══════════════════════════════════════════════════════════
+        // PAGE LOAD - Initialize and Restore State
+        // ═══════════════════════════════════════════════════════════
+        document.addEventListener('DOMContentLoaded', () => {
+            const now = new Date();
+            const todayStr = formatDate(now);
+            document.getElementById('workDate').textContent = todayStr;
+
+            console.log('Dashboard loaded for user:', getCurrentUsername());
+
+            // Restore check-in state from sessionStorage (user-specific)
+            if (!loadCheckInState()) {
+                // If not checked in, ensure buttons are in correct state
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('startBtn').classList.remove('disabled');
+                document.getElementById('stopBtn').disabled = true;
+                document.getElementById('stopBtn').classList.add('disabled');
+            }
+
+            // Load today's total from table
+            document.querySelectorAll('.row-date').forEach(td => {
+                if (td.textContent.trim() === todayStr) {
+                    document.getElementById('totalCumulative').textContent =
+                        td.parentElement.querySelector('.row-duration').textContent;
+                }
+            });
+        });
+
+        // ═══════════════════════════════════════════════════════════
+        // SIDEBAR TOGGLE - handled by shared fragment (sidebarJs)
+        // ═══════════════════════════════════════════════════════════
+
+        // ═══════════════════════════════════════════════════════════
+        // CLEAR OLD STATE ON MIDNIGHT
+        // ═══════════════════════════════════════════════════════════
+        setInterval(() => {
+            const storageKey = getStorageKey();
+            const savedState = sessionStorage.getItem(storageKey);
+            if (savedState) {
+                try {
+                    const state = JSON.parse(savedState);
+                    const today = formatDate(new Date());
+                    if (state.date !== today) {
+                        clearCheckInState();
+                        loginTimestamp = null;
+                        sessionStartTime = null;
+
+                        // Reset buttons to initial state
+                        document.getElementById('startBtn').disabled = false;
+                        document.getElementById('startBtn').classList.remove('disabled');
+                        document.getElementById('stopBtn').disabled = true;
+                        document.getElementById('stopBtn').classList.add('disabled');
+                        document.getElementById('loginTime').textContent = '--:--:--';
+                        document.getElementById('logoutTime').textContent = '--:--:--';
+                        document.getElementById('sessionTime').textContent = '00:00:00';
+                    }
+                } catch (e) {
+                    console.error('Error checking date:', e);
+                }
+            }
+        }, 60000); // Check every minute
+    </script>
+    <th:block th:replace="~{fragments/navbar :: sidebarJs}"></th:block>
+</body>
+
+</html>

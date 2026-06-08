@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create User</title>
+    <link rel="stylesheet" th:href="@{/Style.css}">
+</head>
+
+<body>
+
+    <div id="sidebar" th:replace="~{fragments/navbar :: sidebar}"></div>
+    <nav th:replace="~{fragments/navbar :: navbar}" th:with="pageTitle='Create Users'"></nav>
+
+    <div id="main" class="main">
+
+        <div class="page-header">
+            <h1>Create New User</h1>
+            <p>Add a new team member to the system</p>
+        </div>
+
+        <div class="two-col">
+
+            <!-- ── Left: Form ── -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <line x1="19" y1="8" x2="19" y2="14" />
+                            <line x1="22" y1="11" x2="16" y2="11" />
+                        </svg>
+                        User Details
+                    </span>
+                </div>
+                <div class="card-body">
+
+                    <div th:if="${param.success}" class="alert-success">✓ User created successfully!</div>
+                    <div th:if="${param.error}" class="alert-error">✗ Username already exists. Try another.</div>
+
+                    <form th:action="@{/admin/create-user}" th:object="${newUser}" method="post" id="createForm">
+                        <div class="form-grid">
+
+                            <div class="form-group">
+                                <label for="username">Username *</label>
+                                <input type="text" th:field="*{username}" id="username" placeholder="e.g. john.doe"
+                                    required />
+                            </div>
+
+                            <div class="form-group">
+                                <label for="fullName">Full Name *</label>
+                                <input type="text" th:field="*{fullName}" id="fullName" placeholder="John Doe"
+                                    required />
+                            </div>
+
+                            <div class="form-group">
+                                <label for="emailId">Email Address *</label>
+                                <input type="email" th:field="*{emailId}" id="emailId" placeholder="john@company.com"
+                                    required />
+                            </div>
+
+                            <div class="form-group">
+                                <label for="mobileNo">Mobile Number</label>
+                                <input type="number" th:field="*{mobileNo}" id="mobileNo"
+                                    placeholder="10-digit number" />
+                            </div>
+
+                            <div class="form-group">
+                                <label for="department">Department</label>
+                                <input type="text" th:field="*{department}" id="department"
+                                    placeholder="e.g. IT, Sales, HR" />
+                            </div>
+
+                            <div class="form-group">
+                                <label for="password">Password *</label>
+                                <input type="password" th:field="*{password}" id="password"
+                                    placeholder="Min. 6 characters" required />
+                            </div>
+
+                            <!-- Role selection — INSTRUCTOR can only create USER; ADMIN can create USER or INSTRUCTOR -->
+                            <div class="form-group span-2">
+                                <label>Assign Role *</label>
+                                <div class="role-pill-group">
+
+                                    <!-- USER role — available to both INSTRUCTOR and ADMIN -->
+                                    <div class="role-pill">
+                                        <input type="radio" th:field="*{role}" id="roleUser" value="USER" checked />
+                                        <label for="roleUser">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                                stroke="currentColor" stroke-width="2">
+                                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                                <circle cx="12" cy="7" r="4" />
+                                            </svg>
+                                            User
+                                        </label>
+                                    </div>
+
+                                    <!-- INSTRUCTOR role — available to ADMIN only -->
+                                    <div class="role-pill" th:if="${session.role == 'ADMIN'}">
+                                        <input type="radio" th:field="*{role}" id="roleInstructor" value="INSTRUCTOR" />
+                                        <label for="roleInstructor">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                                stroke="currentColor" stroke-width="2">
+                                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                                <circle cx="9" cy="7" r="4" />
+                                                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                                            </svg>
+                                            Instructor
+                                        </label>
+                                    </div>
+
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="form-actions" style="margin-top:24px;">
+                            <button type="submit" class="btn-primary">Create User</button>
+                            <button type="reset" class="btn-ghost">Clear Form</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ── Right: Recently Created Users ── -->
+            <div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                            </svg>
+                            All Users
+                        </span>
+                        <span class="badge badge-info" th:text="${#lists.size(userList)} + ' total'">0 total</span>
+                    </div>
+
+                    <div style="overflow-x:auto;">
+                        <table style="margin-top:0;border-radius:0;box-shadow:none;">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Username</th>
+                                    <th>Department</th>
+                                    <th>Role</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="u : ${userList}">
+                                    <td th:text="${u.fullName}">—</td>
+                                    <td th:text="${u.username}">—</td>
+                                    <td th:text="${u.department != null ? u.department : '—'}">—</td>
+                                    <td>
+                                        <span class="badge"
+                                            th:classappend="${u.role.name() == 'ADMIN'} ? 'badge-admin' : (${u.role.name() == 'INSTRUCTOR'} ? 'badge-instr' : 'badge-user')"
+                                            th:text="${u.role}">USER</span>
+                                    </td>
+                                </tr>
+                                <tr th:if="${userList == null or #lists.isEmpty(userList)}">
+                                    <td colspan="4" style="text-align:center;color:#94a3b8;padding:28px;">No users
+                                        found.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('createForm').addEventListener('submit', function (e) {
+            const pass = document.getElementById('password').value;
+            if (pass.length < 6) {
+                alert('Password must be at least 6 characters.');
+                e.preventDefault();
+            }
+            const mob = document.getElementById('mobileNo').value;
+            if (mob && mob.toString().length < 10) {
+                alert('Please enter a valid 10-digit mobile number.');
+                e.preventDefault();
+            }
+        });
+    </script>
+    <th:block th:replace="~{fragments/navbar :: sidebarJs}"></th:block>
+</body>
+
+</html>

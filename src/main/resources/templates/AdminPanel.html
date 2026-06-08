@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel</title>
+    <link rel="stylesheet" th:href="@{/Style.css}">
+</head>
+
+<body>
+
+    <div id="sidebar" th:replace="~{fragments/navbar :: sidebar}"></div>
+    <nav th:replace="~{fragments/navbar :: navbar}" th:with="pageTitle='Admin Panel'"></nav>
+
+    <div id="main" class="main">
+
+        <div class="page-header">
+            <h1>Admin Control Panel</h1>
+            <p>System management and user administration</p>
+        </div>
+
+        <!-- Alerts -->
+        <div th:if="${param.resetSuccess}" class="alert alert-success" style="margin-bottom:20px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="20 6 9 17 4 12" />
+            </svg>
+            Password reset successfully!
+        </div>
+        <div th:if="${param.resetError}" class="alert alert-error" style="margin-bottom:20px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            Password reset failed. Passwords must match and be at least 6 characters.
+        </div>
+
+        <!-- Stats Row -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon blue">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="stat-value" th:text="${totalUsers}">0</div>
+                    <div class="stat-label">Total Users</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon green">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                        <polyline points="22 4 12 14.01 9 11.01" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="stat-value" th:text="${activeToday}">0</div>
+                    <div class="stat-label">Active Today</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon amber">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="stat-value" th:text="${totalLogs}">0</div>
+                    <div class="stat-label">Total Log Entries</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon red">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="stat-value" th:text="${adminCount}">0</div>
+                    <div class="stat-label">Admin Accounts</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="two-col">
+
+            <!-- User Management Table -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                        User Management
+                    </span>
+                    <a th:href="@{/admin/create-user}" class="btn-primary"
+                        style="font-size:12px;padding:7px 14px;text-decoration:none;">+ New User</a>
+                </div>
+
+                <!-- Search -->
+                <div style="padding:12px 16px;border-bottom:1px solid var(--border);">
+                    <div class="search-input-wrap" style="max-width:100%;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8" />
+                            <path d="M21 21l-4.35-4.35" />
+                        </svg>
+                        <input type="text" id="userSearch" placeholder="Search users..." />
+                    </div>
+                </div>
+
+                <div style="overflow-x:auto;">
+                    <table style="margin-top:0;border-radius:0;box-shadow:none;" id="userTable">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Role</th>
+                                <th style="width:160px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="u : ${allUsers}" class="user-row" th:attr="data-search=${u.fullName + ' ' + u.username},
+                                data-id=${u.id},
+                                data-user-id=${u.id},
+                                data-username=${u.username},
+                                data-fullname=${u.fullName},
+                                data-email=${u.emailId},
+                                data-mobile=${u.mobileNo},
+                                data-dept=${u.department},
+                                data-role=${u.role}">
+                                <td>
+                                    <div style="display:flex;align-items:center;gap:10px;">
+                                        <div style="width:32px;height:32px;border-radius:7px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-size:12px;font-weight:700;flex-shrink:0;"
+                                            th:text="${#strings.substring(u.fullName != null ? u.fullName : 'U', 0, 1)}">
+                                            U</div>
+                                        <div>
+                                            <div style="font-weight:600;font-size:13px;white-space:nowrap;"
+                                                th:text="${u.fullName}">—</div>
+                                            <div style="font-size:11px;color:#94a3b8;white-space:nowrap;"
+                                                th:text="${u.username}">—</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge"
+                                        th:classappend="${u.role.name() == 'ADMIN'} ? 'badge-admin' : (${u.role.name() == 'INSTRUCTOR'} ? 'badge-instr' : 'badge-user')"
+                                        th:text="${u.role}">USER</span>
+                                </td>
+                                <td>
+                                    <div style="display:flex;gap:5px;flex-wrap:nowrap;">
+                                        <button type="button" class="action-btn edit" th:attr="data-user-id=${u.id}"
+                                            onclick="editUserFromRow(this)">Edit</button>
+                                        <button type="button" class="action-btn"
+                                            style="background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;white-space:nowrap;"
+                                            th:attr="data-user-id=${u.id},data-username=${u.username}"
+                                            onclick="openResetModal(this)">Reset Pwd</button>
+                                        <form th:action="@{/admin/panel/delete-user}" method="post"
+                                            style="display:inline;"
+                                            onsubmit="return confirm('Delete user? This cannot be undone.')">
+                                            <input type="hidden" name="userId" th:value="${u.id}" />
+                                            <button type="submit" class="action-btn del">Del</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr th:if="${allUsers == null or #lists.isEmpty(allUsers)}">
+                                <td colspan="3" style="text-align:center;color:#94a3b8;padding:28px;">No users found.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right column -->
+            <div style="display:flex;flex-direction:column;gap:20px;">
+
+                <!-- Quick Actions -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                            </svg>
+                            Quick Actions
+                        </span>
+                    </div>
+                    <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <a th:href="@{/admin/create-user}" class="btn-primary"
+                            style="text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <line x1="19" y1="8" x2="19" y2="14" />
+                                <line x1="22" y1="11" x2="16" y2="11" />
+                            </svg>
+                            Add User
+                        </a>
+                        <a th:href="@{/admin/logs}" class="btn-ghost"
+                            style="text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                            </svg>
+                            View Logs
+                        </a>
+                        <button onclick="exportAllCSV()" class="btn-ghost"
+                            style="display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <polyline points="7 10 12 15 17 10" />
+                                <line x1="12" y1="15" x2="12" y2="3" />
+                            </svg>
+                            Export All
+                        </button>
+                        <a th:href="@{/dashboard}" class="btn-ghost"
+                            style="text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5">
+                                <rect x="3" y="3" width="7" height="7" />
+                                <rect x="14" y="3" width="7" height="7" />
+                                <rect x="14" y="14" width="7" height="7" />
+                                <rect x="3" y="14" width="7" height="7" />
+                            </svg>
+                            Dashboard
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="12" cy="12" r="10" />
+                                <polyline points="12 6 12 12 16 14" />
+                            </svg>
+                            Recent Activity
+                        </span>
+                        <a th:href="@{/admin/logs}"
+                            style="font-size:12px;color:var(--accent);text-decoration:none;font-weight:600;">View All
+                            →</a>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table style="margin-top:0;border-radius:0;box-shadow:none;">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Date</th>
+                                    <th>Time Logged</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="log,stat : ${recentLogs}" th:if="${stat.index < 5}">
+                                    <td style="font-weight:600;font-size:12px;" th:text="${log.userId.fullName}">—</td>
+                                    <td style="font-size:12px;color:#64748b;"
+                                        th:text="${#temporals.format(log.date, 'dd/MM/yy')}">—</td>
+                                    <td>
+                                        <span class="badge badge-success" th:text="${log.workedTime}">—</span>
+                                    </td>
+                                </tr>
+                                <tr th:if="${recentLogs == null or #lists.isEmpty(recentLogs)}">
+                                    <td colspan="3" style="text-align:center;color:#94a3b8;padding:20px;">No recent
+                                        activity.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Edit User Modal ─── -->
+    <div id="editUserModal" class="modal-overlay" onclick="closeEditModal()">
+        <div class="modal-content" onclick="event.stopPropagation()" style="max-width:500px;">
+            <div class="modal-header">
+                <h3>Edit User</h3>
+                <button class="modal-close" onclick="closeEditModal()">&times;</button>
+            </div>
+            <form th:action="@{/admin/panel/update-user}" method="post" id="editUserForm">
+                <input type="hidden" id="editUserId" name="userId" />
+
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="editUsername" name="username" readonly
+                        style="background:#f1f5f9;cursor:not-allowed;" />
+                </div>
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="editFullName" name="fullName" required />
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="editEmail" name="emailId" required />
+                </div>
+                <div class="form-group">
+                    <label>Mobile Number</label>
+                    <input type="number" id="editMobile" name="mobileNo" />
+                </div>
+                <div class="form-group">
+                    <label>Department</label>
+                    <input type="text" id="editDepartment" name="department" />
+                </div>
+                <div class="form-group">
+                    <label>Role</label>
+                    <select id="editRole" name="role" class="filter-select" style="width:100%;">
+                        <option value="USER">USER</option>
+                        <option value="INSTRUCTOR">INSTRUCTOR</option>
+                        <option value="ADMIN">ADMIN</option>
+                    </select>
+                </div>
+                <div class="form-actions" style="margin-top:20px;">
+                    <button type="submit" class="btn-primary">Save Changes</button>
+                    <button type="button" class="btn-ghost" onclick="closeEditModal()">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ─── Admin Force-Reset Password Modal ─── -->
+    <div id="resetPasswordModal" class="modal-overlay" onclick="closeResetModal()">
+        <div class="modal-content" onclick="event.stopPropagation()" style="max-width:420px;">
+            <div class="modal-header">
+                <h3>Reset User Password</h3>
+                <button class="modal-close" onclick="closeResetModal()">&times;</button>
+            </div>
+            <p style="margin:0 0 16px;font-size:13px;color:var(--text-secondary);">
+                Resetting password for: <strong id="resetUsername">—</strong>
+            </p>
+            <form th:action="@{/admin/panel/force-reset-password}" method="post" id="resetForm">
+                <input type="hidden" id="resetUserId" name="userId" />
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input type="password" id="resetNewPassword" name="newPassword" minlength="6" required
+                        placeholder="Min. 6 characters" />
+                </div>
+                <div class="form-group">
+                    <label>Confirm Password</label>
+                    <input type="password" id="resetConfirmPassword" name="confirmPassword" minlength="6" required
+                        placeholder="Repeat password" />
+                </div>
+                <div id="resetError" class="alert alert-error" style="display:none;">Passwords don't match!</div>
+                <div class="form-actions" style="margin-top:16px;">
+                    <button type="submit" class="btn-primary">Reset Password</button>
+                    <button type="button" class="btn-ghost" onclick="closeResetModal()">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // User table search
+        document.getElementById('userSearch').addEventListener('input', function () {
+            const q = this.value.toLowerCase();
+            document.querySelectorAll('.user-row').forEach(row => {
+                row.style.display = row.dataset.search.toLowerCase().includes(q) ? '' : 'none';
+            });
+        });
+
+        // Edit User Modal
+        function editUserFromRow(button) {
+            const row = button.closest('tr');
+            document.getElementById('editUserId').value = row.dataset.id;
+            document.getElementById('editUsername').value = row.dataset.username;
+            document.getElementById('editFullName').value = row.dataset.fullname;
+            document.getElementById('editEmail').value = row.dataset.email;
+            document.getElementById('editMobile').value = row.dataset.mobile !== 'null' ? row.dataset.mobile : '';
+            document.getElementById('editDepartment').value = row.dataset.dept !== 'null' ? row.dataset.dept : '';
+            document.getElementById('editRole').value = row.dataset.role;
+            document.getElementById('editUserModal').classList.add('active');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editUserModal').classList.remove('active');
+        }
+
+        // Reset Password Modal
+        function openResetModal(button) {
+            const row = button.closest('tr');
+            document.getElementById('resetUserId').value = row.dataset.userId || button.dataset.userId;
+            document.getElementById('resetUsername').textContent = row.dataset.username || button.dataset.username;
+            document.getElementById('resetForm').reset();
+            document.getElementById('resetError').style.display = 'none';
+            document.getElementById('resetPasswordModal').classList.add('active');
+        }
+
+        function closeResetModal() {
+            document.getElementById('resetPasswordModal').classList.remove('active');
+        }
+
+        document.getElementById('resetForm').addEventListener('submit', function (e) {
+            const newPass = document.getElementById('resetNewPassword').value;
+            const cnfPass = document.getElementById('resetConfirmPassword').value;
+            const errDiv = document.getElementById('resetError');
+            if (newPass !== cnfPass) {
+                e.preventDefault();
+                errDiv.style.display = 'flex';
+                return false;
+            }
+            if (newPass.length < 6) {
+                e.preventDefault();
+                errDiv.textContent = 'Password must be at least 6 characters!';
+                errDiv.style.display = 'flex';
+                return false;
+            }
+        });
+
+        // Export CSV
+        function exportAllCSV() {
+            const headers = ['Full Name', 'Username', 'Email', 'Mobile', 'Department', 'Role'];
+            const rows = [...document.querySelectorAll('.user-row')]
+                .filter(r => r.style.display !== 'none')
+                .map(r => `"${r.dataset.fullname}","${r.dataset.username}","${r.dataset.email}","${r.dataset.mobile}","${r.dataset.dept}","${r.dataset.role}"`);
+            const csv = [headers.join(','), ...rows].join('\n');
+            const a = document.createElement('a');
+            a.href = 'data:text/csv,' + encodeURIComponent(csv);
+            a.download = 'users_export_' + new Date().toISOString().split('T')[0] + '.csv';
+            a.click();
+        }
+    </script>
+    <th:block th:replace="~{fragments/navbar :: sidebarJs}"></th:block>
+</body>
+
+</html>

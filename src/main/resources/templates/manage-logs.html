@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Logs</title>
+    <link rel="stylesheet" th:href="@{/Style.css}">
+</head>
+
+<body>
+
+    <div id="sidebar" th:replace="~{fragments/navbar :: sidebar}"></div>
+    <nav th:replace="~{fragments/navbar :: navbar}" th:with="pageTitle='Manage Logs'"></nav>
+
+    <div id="main" class="main">
+
+        <div class="page-header">
+            <h1>Manage Logs</h1>
+            <p>View and manage all user activity and attendance records</p>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="filter-bar">
+            <div class="search-input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <input type="text" id="searchInput" placeholder="Search by name or username..." />
+            </div>
+
+            <select class="filter-select" id="deptFilter">
+                <option value="">All Departments</option>
+                <option th:each="dept : ${departments}" th:value="${dept}" th:text="${dept}">IT</option>
+            </select>
+
+            <select class="filter-select" id="dateFilter">
+                <option value="">All Dates</option>
+                <option th:each="d : ${availableDates}" th:value="${d}" th:text="${d}">01/01/2025</option>
+            </select>
+
+            <button class="btn-ghost" onclick="clearFilters()" style="white-space:nowrap;">
+                Clear Filters
+            </button>
+
+            <button class="btn-primary" onclick="exportCSV()" style="white-space:nowrap;margin-left:auto;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    style="display:inline;vertical-align:middle;margin-right:5px">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Export CSV
+            </button>
+        </div>
+
+        <!-- Logs Table -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="16" y1="13" x2="8" y2="13" />
+                        <line x1="16" y1="17" x2="8" y2="17" />
+                    </svg>
+                    Activity Logs
+                </span>
+                <span class="badge badge-info" id="rowCount">0 records</span>
+            </div>
+
+            <div style="overflow-x:auto;">
+                <table style="margin-top:0;border-radius:0;box-shadow:none;" id="logsTable">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Full Name</th>
+                            <th>Department</th>
+                            <th>Date</th>
+                            <th>Check-In</th>
+                            <th>Check-Out</th>
+                            <th>Total Time</th>
+                            <th>In/Out</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsBody">
+                        <tr th:each="log : ${allLogs}" class="log-row"
+                            th:attr="data-name=${log.userId.fullName}, data-dept=${log.userId.department}, data-date=${#temporals.format(log.date, 'dd/MM/yyyy')}">
+                            <td th:text="${log.userId.username}">—</td>
+                            <td th:text="${log.userId.fullName}">—</td>
+                            <td th:text="${log.userId.department != null ? log.userId.department : '—'}">—</td>
+                            <td th:text="${#temporals.format(log.date, 'dd/MM/yyyy')}">—</td>
+                            <td th:text="${log.startTime}">—</td>
+                            <td th:text="${log.endTime != null ? log.endTime : '—'}">—</td>
+                            <td>
+                                <span class="badge badge-info" th:text="${log.workedTime}">00:00:00</span>
+                            </td>
+                            <td>
+                                <span class="badge"
+                                    th:classappend="${log.userId.inOut != null and log.userId.inOut.name() == 'ONLINE'} ? 'badge-success' : 'badge-user'"
+                                    th:text="${log.userId.inOut != null ? log.userId.inOut : '—'}">—</span>
+                            </td>
+                            <td style="display:flex;gap:6px;align-items:center;">
+                                <form th:action="@{/admin/logs/delete}" method="post" style="display:inline"
+                                    onsubmit="return confirm('Delete this log entry?')">
+                                    <input type="hidden" name="logId" th:value="${log.id}" />
+                                    <button type="submit" class="action-btn del">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${allLogs == null or #lists.isEmpty(allLogs)}" id="emptyRow">
+                            <td colspan="8" style="text-align:center;color:#94a3b8;padding:36px;">
+                                No log records found.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Filtering
+        function filterTable() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const dept = document.getElementById('deptFilter').value.toLowerCase();
+            const date = document.getElementById('dateFilter').value;
+
+            let count = 0;
+            document.querySelectorAll('.log-row').forEach(row => {
+                const name = (row.dataset.name || '').toLowerCase();
+                const rowDept = (row.dataset.dept || '').toLowerCase();
+                const rowDate = row.dataset.date || '';
+
+                const matchSearch = !search || name.includes(search) || row.cells[0].textContent.toLowerCase().includes(search);
+                const matchDept = !dept || rowDept.includes(dept);
+                const matchDate = !date || rowDate === date;
+
+                const show = matchSearch && matchDept && matchDate;
+                row.style.display = show ? '' : 'none';
+                if (show) count++;
+            });
+
+            document.getElementById('rowCount').textContent = count + ' records';
+        }
+
+        document.getElementById('searchInput').addEventListener('input', filterTable);
+        document.getElementById('deptFilter').addEventListener('change', filterTable);
+        document.getElementById('dateFilter').addEventListener('change', filterTable);
+
+        function clearFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('deptFilter').value = '';
+            document.getElementById('dateFilter').value = '';
+            filterTable();
+        }
+
+        // Export CSV
+        function exportCSV() {
+            const headers = ['Username', 'Full Name', 'Department', 'Date', 'Check-In', 'Check-Out', 'Total Time'];
+            const rows = [...document.querySelectorAll('.log-row')]
+                .filter(r => r.style.display !== 'none')
+                .map(r => [...r.querySelectorAll('td')].slice(0, 7).map(td => `"${td.textContent.trim()}"`).join(','));
+
+            const csv = [headers.join(','), ...rows].join('\n');
+            const a = document.createElement('a');
+            a.href = 'data:text/csv,' + encodeURIComponent(csv);
+            a.download = 'activity_logs.csv';
+            a.click();
+        }
+
+        // Init row count
+        window.addEventListener('DOMContentLoaded', () => {
+            const visible = document.querySelectorAll('.log-row').length;
+            document.getElementById('rowCount').textContent = visible + ' records';
+        });
+    </script>
+    <th:block th:replace="~{fragments/navbar :: sidebarJs}"></th:block>
+</body>
+
+</html>

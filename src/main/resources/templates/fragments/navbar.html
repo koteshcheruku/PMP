@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head></head>
+
+<body>
+
+    <!-- ═══════════════════════════════════════════════════════
+     SIDEBAR FRAGMENT — shared across all pages
+     ═══════════════════════════════════════════════════════ -->
+    <div id="sidebar" class="sidebar" th:fragment="sidebar">
+
+        <div class="sidebar-brand">
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20">
+                    <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                </svg>
+            </div>
+            <span class="brand-text">PMP</span>
+        </div>
+
+        <div class="sidebar-user">
+            <div class="sidebar-avatar"
+                th:text="${#strings.substring(session.fullname != null ? session.fullname : 'U', 0, 1)}">U</div>
+            <div class="sidebar-user-info">
+                <span class="sidebar-username" th:text="${session.fullname}">Full Name</span>
+                <span class="sidebar-role" th:text="${session.role}">ROLE</span>
+            </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <nav class="sidebar-nav">
+            <span class="nav-section-label">Main</span>
+
+            <a th:href="@{/dashboard}" class="nav-item" th:classappend="${activePage == 'dashboard'} ? ' active' : ''">
+                <span class="nav-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7" />
+                        <rect x="14" y="3" width="7" height="7" />
+                        <rect x="14" y="14" width="7" height="7" />
+                        <rect x="3" y="14" width="7" height="7" />
+                    </svg>
+                </span>
+                <span class="nav-label">Dashboard</span>
+            </a>
+
+            <a th:href="@{/messages}" class="nav-item" th:classappend="${activePage == 'messages'} ? ' active' : ''">
+                <span class="nav-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
+                </span>
+                <span class="nav-label">Messages</span>
+                <span id="msgBadge" class="msg-badge" style="display:none;">0</span>
+            </a>
+
+            <a th:href="@{/Settings}" class="nav-item" th:classappend="${activePage == 'settings'} ? ' active' : ''">
+                <span class="nav-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3" />
+                        <path
+                            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                    </svg>
+                </span>
+                <span class="nav-label">Settings</span>
+            </a>
+
+            <!-- INSTRUCTOR + ADMIN -->
+            <th:block th:if="${session.role == 'ADMIN' or session.role == 'INSTRUCTOR'}">
+                <span class="nav-section-label">Management</span>
+                <a th:href="@{/admin/create-user}" class="nav-item"
+                    th:classappend="${activePage == 'create-user'} ? ' active' : ''">
+                    <span class="nav-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <line x1="19" y1="8" x2="19" y2="14" />
+                            <line x1="22" y1="11" x2="16" y2="11" />
+                        </svg>
+                    </span>
+                    <span class="nav-label">Create Users</span>
+                </a>
+            </th:block>
+
+            <!-- ADMIN only -->
+            <th:block th:if="${session.role == 'ADMIN'}">
+                <a th:href="@{/admin/logs}" class="nav-item"
+                    th:classappend="${activePage == 'manage-logs'} ? ' active' : ''">
+                    <span class="nav-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="16" y1="13" x2="8" y2="13" />
+                            <line x1="16" y1="17" x2="8" y2="17" />
+                            <polyline points="10 9 9 9 8 9" />
+                        </svg>
+                    </span>
+                    <span class="nav-label">Manage Logs</span>
+                </a>
+
+                <a th:href="@{/admin/panel}" class="nav-item"
+                    th:classappend="${activePage == 'admin-panel'} ? ' active' : ''">
+                    <span class="nav-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        </svg>
+                    </span>
+                    <span class="nav-label">Admin Panel</span>
+                </a>
+            </th:block>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a th:href="@{/logout}" class="nav-item nav-logout">
+                <span class="nav-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                </span>
+                <span class="nav-label">Logout</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+     TOP NAVBAR FRAGMENT (for non-dashboard pages)
+     ═══════════════════════════════════════════════════════ -->
+    <nav th:fragment="navbar" class="top-navbar">
+        <div class="navbar-content">
+            <div class="navbar-left">
+                <button id="toggleBtn" class="menu-btn" aria-label="Toggle sidebar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.5">
+                        <line x1="3" y1="6" x2="21" y2="6" />
+                        <line x1="3" y1="12" x2="21" y2="12" />
+                        <line x1="3" y1="18" x2="21" y2="18" />
+                    </svg>
+                </button>
+                <span class="navbar-page-title" th:text="${pageTitle}">Page</span>
+            </div>
+            <div class="navbar-right">
+                <div class="navbar-user-chip">
+                    <div class="chip-avatar"
+                        th:text="${#strings.substring(session.fullname != null ? session.fullname : 'U', 0, 1)}">U</div>
+                    <span th:text="${session.fullname}">User</span>
+                    <span class="chip-role-badge" th:text="${session.role}">ROLE</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ═══════════════════════════════════════════════════════
+     SHARED SIDEBAR JS — injected with every fragment use
+     ═══════════════════════════════════════════════════════ -->
+    <script th:fragment="sidebarJs">
+        (function () {
+            var toggleBtn = document.getElementById('toggleBtn');
+            var sidebar = document.getElementById('sidebar');
+            var main = document.getElementById('main');
+
+            function toggleSidebar() {
+                if (!sidebar || !main) return;
+                sidebar.classList.toggle('active');
+                main.classList.toggle('shift');
+                // Also toggle dash-header if it exists
+                var dashHeader = document.getElementById('dashHeader');
+                if (dashHeader) dashHeader.classList.toggle('shift');
+            }
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', toggleSidebar);
+            }
+
+            // ESC key closes sidebar and any open modals
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                // Close sidebar
+                if (sidebar && sidebar.classList.contains('active')) {
+                    sidebar.classList.remove('active');
+                    if (main) main.classList.remove('shift');
+                    var dashHeader = document.getElementById('dashHeader');
+                    if (dashHeader) dashHeader.classList.remove('shift');
+                }
+                // Close any open modals
+                document.querySelectorAll('.modal-overlay.active').forEach(function (m) {
+                    m.classList.remove('active');
+                });
+            });
+
+            // Close sidebar when clicking outside it on mobile
+            document.addEventListener('click', function (e) {
+                if (!sidebar) return;
+                if (sidebar.classList.contains('active') &&
+                    !sidebar.contains(e.target) &&
+                    e.target !== toggleBtn &&
+                    (!toggleBtn || !toggleBtn.contains(e.target))) {
+                    sidebar.classList.remove('active');
+                    if (main) main.classList.remove('shift');
+                    var dashHeader = document.getElementById('dashHeader');
+                    if (dashHeader) dashHeader.classList.remove('shift');
+                }
+            });
+        })();
+    </script>
+
+</body>
+
+</html>

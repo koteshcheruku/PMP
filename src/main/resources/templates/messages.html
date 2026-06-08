@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:inline="javascript">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Messages</title>
+    <link rel="stylesheet" th:href="@{/Style.css}">
+</head>
+
+<body>
+
+    <div id="sidebar" th:replace="~{fragments/navbar :: sidebar}"></div>
+    <nav th:replace="~{fragments/navbar :: navbar}" th:with="pageTitle='Messages'"></nav>
+
+    <div id="main" class="main" style="padding-bottom: 0; padding-top: calc(var(--topbar-h) + 10px);">
+
+        <div class="chat-container">
+
+            <!-- USERS LIST -->
+            <div class="chat-users">
+                <div class="chat-users-header">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        style="display:inline;vertical-align:middle;margin-right:7px;color:var(--accent)">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    Team Members
+                </div>
+                <div th:each="u : ${users}" th:if="${u != session.username}" class="user" th:attr="data-username=${u}">
+                    <div class="avatar" th:text="${#strings.substring(u,0,1).toUpperCase()}"></div>
+                    <div class="user-info" style="flex:1;min-width:0;">
+                        <span class="name" th:text="${u}"></span>
+                    </div>
+                    <!-- per-user unread badge -->
+                    <span class="user-unread"
+                        style="display:none;background:#ef4444;color:white;font-size:10px;font-weight:700;padding:2px 6px;border-radius:10px;flex-shrink:0;min-width:19px;text-align:center;">0</span>
+                </div>
+            </div>
+
+            <!-- CHAT WINDOW -->
+            <div class="chat-window">
+                <div class="chat-header">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <div id="chatUserAvatar"
+                            style="width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:none;align-items:center;justify-content:center;color:white;font-size:13px;font-weight:700;">
+                            ?</div>
+                        <span id="chatUser" style="color:var(--text-secondary);">Select a team member to start
+                            chatting</span>
+                    </div>
+                    <button id="clearBtn" class="clear-btn">Clear</button>
+                </div>
+
+                <div class="chat-area" id="chatArea">
+                    <div id="chatPlaceholder"
+                        style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--text-muted);">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.5" style="opacity:0.4">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                        </svg>
+                        <span style="font-size:14px;">Select a user to view messages</span>
+                    </div>
+                </div>
+
+                <form class="msg-send" id="chatForm">
+                    <input type="text" id="msgInput" placeholder="Type a message and press Enter…" autocomplete="off" />
+                    <button type="submit">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.5">
+                            <line x1="22" y1="2" x2="11" y2="13" />
+                            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            let stompClient = null;
+            const username = /*[[${session.username}]]*/ "";
+            let currentUser = null;
+
+            // Per-user unread counters
+            const unreadMap = {};
+
+            // ── USER ROW CLICK ──
+            document.querySelector(".chat-users").addEventListener("click", function (e) {
+                const userDiv = e.target.closest(".user");
+                if (!userDiv) return;
+
+                currentUser = userDiv.dataset.username;
+
+                // Clear unread for this user
+                unreadMap[currentUser] = 0;
+                const badge = userDiv.querySelector('.user-unread');
+                if (badge) badge.style.display = 'none';
+
+                // Update header
+                const header = document.getElementById("chatUser");
+                header.innerText = currentUser;
+                header.style.color = 'var(--text-primary)';
+                const avatar = document.getElementById("chatUserAvatar");
+                avatar.style.display = 'flex';
+                avatar.textContent = currentUser.charAt(0).toUpperCase();
+
+                // Clear chat area
+                document.getElementById("chatArea").innerHTML = "";
+
+                // Highlight active user
+                document.querySelectorAll('.user').forEach(function (u) { u.classList.remove('active'); });
+                userDiv.classList.add('active');
+
+                // Load history
+                fetch('/chat/history?user1=' + encodeURIComponent(username) + '&user2=' + encodeURIComponent(currentUser))
+                    .then(function (res) { return res.ok ? res.json() : []; })
+                    .then(function (data) {
+                        if (data && data.length > 0) {
+                            data.forEach(showMessage);
+                        } else {
+                            const empty = document.createElement('div');
+                            empty.id = 'emptyHistory';
+                            empty.style.cssText = 'text-align:center;color:var(--text-muted);padding:40px 20px;font-size:13px;';
+                            empty.textContent = 'No messages yet. Say hello! 👋';
+                            document.getElementById("chatArea").appendChild(empty);
+                        }
+                    })
+                    .catch(function (err) { console.error("History load error:", err); });
+            });
+
+            // ── CONNECT WEBSOCKET ──
+            function connect() {
+                try {
+                    const socket = new SockJS('/chat');
+                    stompClient = Stomp.over(socket);
+                    stompClient.debug = null;
+
+                    stompClient.connect({}, function () {
+                        stompClient.subscribe('/user/queue/messages', function (msg) {
+                            const data = JSON.parse(msg.body);
+                            const isCurrentConv = currentUser !== null &&
+                                ((data.sender === currentUser && data.receiver === username) ||
+                                    (data.sender === username && data.receiver === currentUser));
+
+                            if (isCurrentConv) {
+                                // Remove placeholder if present
+                                const ep = document.getElementById('emptyHistory');
+                                if (ep) ep.remove();
+                                showMessage(data);
+                            } else if (data.sender !== username) {
+                                // Message from someone else in a different conv — show per-user badge
+                                const sender = data.sender;
+                                unreadMap[sender] = (unreadMap[sender] || 0) + 1;
+
+                                const userRow = document.querySelector('.user[data-username="' + CSS.escape(sender) + '"]');
+                                if (userRow) {
+                                    const badge = userRow.querySelector('.user-unread');
+                                    if (badge) {
+                                        badge.textContent = unreadMap[sender];
+                                        badge.style.display = 'inline-block';
+                                    }
+                                }
+                            }
+                        });
+                    }, function (err) {
+                        console.warn("STOMP connection error:", err);
+                    });
+                } catch (e) {
+                    console.error("WebSocket connect failed:", e);
+                }
+            }
+
+            // ── SEND MESSAGE ──
+            function sendMessage() {
+                if (!currentUser) {
+                    alert("Please select a user first.");
+                    return;
+                }
+                const input = document.getElementById("msgInput");
+                const text = input.value.trim();
+                if (!text) return;
+                if (!stompClient || !stompClient.connected) {
+                    alert("Not connected. Please refresh the page.");
+                    return;
+                }
+
+                const msg = { sender: username, receiver: currentUser, content: text };
+                stompClient.send("/app/sendMessage", {}, JSON.stringify(msg));
+                input.value = '';
+            }
+
+            // ── DISPLAY MESSAGE ──
+            function showMessage(m) {
+                const area = document.getElementById("chatArea");
+                const div = document.createElement("div");
+                const isMine = m.sender === username;
+                div.className = isMine ? 'msg msg-right' : 'msg msg-left';
+                div.innerHTML = '<div>' + escapeHtml(m.content) + '</div>' +
+                    '<div style="font-size:10px;margin-top:4px;opacity:0.65;">' + (m.time || '') + '</div>';
+                area.appendChild(div);
+                area.scrollTop = area.scrollHeight;
+            }
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            // ── FORM SUBMIT ──
+            document.getElementById("chatForm").addEventListener("submit", function (e) {
+                e.preventDefault();
+                sendMessage();
+            });
+
+            // ── CLEAR CHAT UI ──
+            document.getElementById("clearBtn").addEventListener("click", function () {
+                document.getElementById("chatArea").innerHTML = "";
+            });
+
+            connect();
+        });
+    </script>
+    <th:block th:replace="~{fragments/navbar :: sidebarJs}"></th:block>
+</body>
+
+</html>
